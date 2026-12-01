@@ -5,6 +5,18 @@ const vm = require('node:vm');
 
 const model = vm.runInNewContext(fs.readFileSync(require.resolve('./tournament.js'), 'utf8') + '\nTournament');
 
+test('best-of-three counts games won even when the match winner has fewer total points', () => {
+  const score = [['11', '9'], ['0', '11'], ['12', '10']];
+  const result = model.seriesResult(score);
+  assert.equal(result.winner, 0);
+  assert.equal(String(result.points), '23,30');
+  assert.equal(String(result.wins), '2,1');
+  assert.equal(model.seriesResult(score.slice(0, 2)).winner, null);
+  assert.equal(model.seriesResult([['3', '11'], ['10', '12']]).winner, 1);
+  assert.equal(model.seriesResult([['5', '2']]).error, 'time');
+  assert.equal(model.seriesResult([['11', '8'], ['11', '6'], ['11', '9']]).error, 'extra');
+});
+
 test('every supported setup fits the round-robin into the minimum number of rounds', () => {
   for (let players = 2; players <= 24; players++) {
     for (let tables = 1; tables <= 12; tables++) {

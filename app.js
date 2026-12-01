@@ -6,6 +6,7 @@
     11: { target: 11, play: 8, serve: I18n.t('двух'), deuce: '10:10', ex: I18n.t('11:9 или 13:11'), word: I18n.t('очков') },
     21: { target: 21, play: 12, serve: I18n.t('пяти'), deuce: '20:20', ex: I18n.t('21:18 или 23:21'), word: I18n.t('очка') }
   };
+  FORMATS['11x3'] = Object.assign({}, FORMATS[11], { bestOf: 3, play: 24 });
   var KEY = 'tt-tournament-v3', TKEY = 'tt-timer-v2';
   var MIN_PLAYERS = 2, MAX_PLAYERS = 24, MAX_TABLES = 12, MAX_MINUTES = 10080;
   var access = new URLSearchParams(location.search);
@@ -28,9 +29,11 @@
   function inRange(value, min, max) {
     return Number.isInteger(value) && value >= min && value <= max;
   }
-  function blankScores(count) {
-    return Array.from({ length: count }, function () { return ['', '']; });
+  function blankScore(bestOf) { return bestOf === 3 ? [] : ['', '']; }
+  function blankScores(count, bestOf) {
+    return Array.from({ length: count }, function () { return blankScore(bestOf); });
   }
+  function hasScore(score) { return score.slice(0, 2).some(Boolean); }
   function isScalar(v) { return typeof v === 'string' || typeof v === 'number'; }
 
   // Coerce whatever is in storage into a well-formed state; drop anything odd.
@@ -39,13 +42,15 @@
     var players = inRange(raw.players, MIN_PLAYERS, MAX_PLAYERS) ? raw.players : 5;
     var tables = inRange(raw.tables, 1, MAX_TABLES) ? raw.tables : 2;
     var target = raw.target === 21 || raw.target === '21' ? 21 : 11;
+    var bestOf = raw.bestOf === 3 && target === 11 ? 3 : 1;
     var min = Tournament.minimumMinutes(Tournament.schedule(players, tables).length);
     var d = {
-      players: players, tables: tables, target: target,
+      players: players, tables: tables, target: target, bestOf: bestOf,
       title: typeof raw.title === 'string' ? raw.title.slice(0, 80) : '',
+      address: typeof raw.address === 'string' ? raw.address.trim().slice(0, 240) : '',
       minutes: inRange(raw.minutes, min, MAX_MINUTES) ? raw.minutes : null,
       names: Array.from({ length: players }, function (_, i) { return 'П' + (i + 1); }),
-      scores: blankScores(players * (players - 1) / 2)
+      scores: blankScores(players * (players - 1) / 2, bestOf)
     };
     var i, j, k, v;
     if (Array.isArray(raw.names)) {
@@ -54,6 +59,10 @@
     if (Array.isArray(raw.scores)) {
       for (j = 0; j < d.scores.length; j++) {
         if (!Array.isArray(raw.scores[j])) continue;
+        if (bestOf === 3) {
+          if (!Tournament.seriesResult(raw.scores[j]).error) d.scores[j] = raw.scores[j];
+          continue;
+        }
         for (k = 0; k < 2; k++) {
           v = raw.scores[j][k];
           if (isScalar(v) && /^\d{0,2}$/.test(String(v).trim())) d.scores[j][k] = String(v).trim();
@@ -76,7 +85,12 @@
     localDraft.data = structuredClone(data);
     info();
   }
-  function fmt() { return FORMATS[data.target] || FORMATS[11]; }
+  function formatKey(setup) { return setup.bestOf === 3 ? '11x3' : String(setup.target); }
+  function fmt(setup = data) { return FORMATS[formatKey(setup)]; }
+  function formatLabel(setup) {
+    return setup.bestOf === 3 ? I18n.t('До двух побед · партии до 11 очков') :
+      I18n.t('Матч до ') + setup.target + ' ' + fmt(setup).word;
+  }
   function shownName(value, i) {
     var fallback = 'П' + (i + 1);
     var label = String(value || '').trim() || fallback;
@@ -88,8 +102,27 @@
   // ---------- Score validation ----------
   function num(x) { x = String(x).trim(); return /^\d{1,2}$/.test(x) ? Number(x) : null; }
 
-  function assess(s) {
-    var t = fmt().target, a, b, hi, lo, res;
+  function seriesText(score, result) {
+    return result.wins.join(':') + ' (' + score.map(function (game) { return game.join(':'); }).join(', ') + ')';
+  }
+
+  function queuedScoreText(score) {
+    if (!hasScore(score)) return I18n.t('удаление');
+    if (!Array.isArray(score[0])) return score.slice(0, 2).join(':');
+    var result = Tournament.seriesResult(score);
+    return result.error ? '—' : seriesText(score, result);
+  }
+
+  function assess(s, setup = data) {
+    if (setup.bestOf === 3) {
+      var series = Tournament.seriesResult(s);
+      if (series.error || !s.length) return { ok: false, empty: true };
+      return {
+        ok: series.winner !== null, w: series.winner, a: series.points[0], b: series.points[1],
+        wins: series.wins, scoreText: seriesText(s, series), msg: I18n.t('Матч продолжается')
+      };
+    }
+    var t = setup.target, a, b, hi, lo, res;
     if (String(s[0]).trim() === '' || String(s[1]).trim() === '') return { ok: false, empty: true };
     a = num(s[0]); b = num(s[1]);
     if (a === null || b === null) return { ok: false, msg: I18n.t('Введите целое число от 0 до 99.') };
@@ -122,7 +155,7 @@
       pairs[i].forEach(function (player, side) {
         var row = stat[player], own = side === 0 ? result.a : result.b, other = side === 0 ? result.b : result.a;
         row.g++; row.f += own; row.a += other;
-        if (own > other) row.w++; else row.l++;
+        if (result.w === side) row.w++; else row.l++;
       });
     });
     results.forEach(function (result, i) {
@@ -156,24 +189,26 @@
         var label = $('p' + j + '-' + side);
         label.textContent = name(player);
         label.className = 'player' + (result.ok && result.w === side ? ' win' : '');
-        $('s' + j + '-' + side).textContent = data.scores[j][side] || '—';
+        $('s' + j + '-' + side).textContent = result.wins ? result.wins[side] : (data.scores[j][side] || '—');
       });
       var status = $('state' + j);
-      status.className = 'state' + (result.warn || (!result.ok && !result.empty) ? ' invalid' : result.note ? ' note' : '');
+      status.className = 'state' + (result.warn || (!result.ok && !result.empty && !result.wins) ? ' invalid' :
+        result.note || (result.wins && !result.ok) ? ' note' : '');
       status.textContent = result.ok
-        ? I18n.t('Записано · ') + name(p[result.w]) + ' · ' + result.a + ':' + result.b + (result.note ? ' · ' + result.note : '')
-        : result.empty ? I18n.t('Ожидает результата') : result.msg;
+        ? I18n.t('Записано · ') + name(p[result.w]) + ' · ' + (result.scoreText || result.a + ':' + result.b) + (result.note ? ' · ' + result.note : '')
+        : result.empty ? I18n.t('Ожидает результата') : result.msg + (result.scoreText ? ' · ' + result.scoreText : '');
       var operation = queuedFor(j);
       if (operation) {
         status.className += operation.review ? ' invalid' : ' note';
         status.textContent += ' · ' + (operation.review ? I18n.t('Нужна проверка') : I18n.t('В очереди')) +
-          ' (' + (operation.score[0] ? operation.score.slice(0, 2).join(':') : I18n.t('удаление')) + ')';
+          ' (' + queuedScoreText(operation.score) + ')';
       }
       var edit = $('edit' + j);
       if (edit) {
         edit.hidden = Boolean(finalizedAt);
         edit.disabled = Boolean(operation && !operation.review);
-        edit.textContent = operation?.review ? I18n.t('Проверить') : result.ok ? I18n.t('Изменить') : I18n.t('Ввести счёт');
+        edit.textContent = operation?.review ? I18n.t('Проверить') :
+          result.ok || result.wins ? I18n.t('Изменить') : I18n.t('Ввести счёт');
       }
     });
   }
@@ -188,6 +223,8 @@
 
   function update() {
     $('tournament-heading').textContent = data.title || I18n.t('Настольный теннис');
+    $('venue-address').textContent = data.address;
+    $('tournament-venue').hidden = !data.address || $('matchsummary').hidden;
     var results = data.scores.map(function (score) { return assess(score); });
     var ranking = rankMatches(data.players, PAIRS, results, name);
     var complete = ranking.played === PAIRS.length;
@@ -226,8 +263,8 @@
     var f = fmt(), end = PLAN.warm, total = PLAN.total / 60, r;
     var play = durationLabel(PLAN.games[PLAN.games.length - 1]);
     if (PLAN.games[0] !== PLAN.games[PLAN.games.length - 1]) play += '–' + durationLabel(PLAN.games[0]);
-    var radios = document.querySelectorAll('input[name="target"]');
-    for (r = 0; r < radios.length; r++) radios[r].checked = Number(radios[r].value) === f.target;
+    var radios = document.querySelectorAll('input[name="match-format"]');
+    for (r = 0; r < radios.length; r++) radios[r].checked = radios[r].value === formatKey(data);
     $('mtotal').textContent = total;
     $('mplayers').textContent = data.players;
     $('mtables').textContent = data.tables;
@@ -241,12 +278,16 @@
     setLines($('tlmain'), durationLabel(PLAN.warm) + '–' + durationLabel(end) + I18n.t(' мин'), I18n.t('Раундов: ') + ROUNDS.length);
     setLines($('tlend'), durationLabel(end) + '–' + total + I18n.t(' мин'), I18n.t('Итоги'));
     $('schedinfo').textContent = I18n.t('Время от начала турнира. Игра: ') + play + I18n.t(' мин на раунд. Смена игроков и запись счёта: 2 мин.');
-    $('scoreinfo').textContent = I18n.t('Матч до ') + f.target + ' ' + f.word + '.';
-    $('rule2').textContent = I18n.t('Матч состоит из одной партии до ') + f.target + ' ' + f.word +
+    $('scoreinfo').textContent = formatLabel(data) + '.';
+    $('rule2').textContent = (f.bestOf === 3
+      ? I18n.t('Матч выигрывает тот, кто первым выиграет две партии до 11 очков. Третья партия нужна только при счёте 1:1')
+      : I18n.t('Матч состоит из одной партии до ') + f.target + ' ' + f.word) +
       I18n.t('. Для обычной победы нужен перевес минимум в два очка (например, ') + f.ex + ').';
     $('rule3').textContent = I18n.t('Первую подачу определите жребием. Подача переходит после каждых ') + f.serve +
       I18n.t(' розыгрышей, при ') + f.deuce + I18n.t(' — после каждого. При подаче мяч подбрасывают с открытой ладони, и он должен отскочить сначала на своей, затем на чужой половине стола.');
-    $('rule4').textContent = I18n.t('Лимит — ') + play + I18n.t(' мин на матч. По сигналу таймера завершите текущий розыгрыш. ') +
+    $('rule4').textContent = f.bestOf === 3
+      ? I18n.t('На матч отведено ') + play + I18n.t(' мин. Если таймер закончился, доиграйте матч до двух побед в партиях.')
+      : I18n.t('Лимит — ') + play + I18n.t(' мин на матч. По сигналу таймера завершите текущий розыгрыш. ') +
       I18n.t('Если партия не закончена, выигрывает тот, кто ведёт в счёте. При равенстве разыгрывается одно решающее очко по очереди подачи. ') +
       I18n.t('Затем внесите итоговый счёт. Это специальное правило мини-турнира, а не стандартное правило настольного тенниса.');
   }
@@ -593,8 +634,8 @@
     matches.forEach(function (match) {
       var item = document.createElement('li');
       item.append(fixtureLink(match));
-      var score = data.scores[match.match];
-      if (assess(score).ok) item.append(make('span', ' · ' + score[0] + ':' + score[1]));
+      var result = assess(data.scores[match.match]);
+      if (result.scoreText || result.ok) item.append(make('span', ' · ' + (result.scoreText || result.a + ':' + result.b)));
       list.append(item);
     });
   }
@@ -631,7 +672,7 @@
     var list = $('queue-review-list');
     list.replaceChildren();
     review.forEach(function (item) {
-      var li = make('li', item.label + ' · ' + (item.score[0] ? item.score.slice(0, 2).join(':') : I18n.t('удаление')) + ' ');
+      var li = make('li', item.label + ' · ' + queuedScoreText(item.score) + ' ');
       var button = make('button', I18n.t('Отбросить правку'));
       button.type = 'button';
       button.addEventListener('click', function () { sharing.discard(item.id); });
@@ -703,9 +744,9 @@
     $('toggle-rounds').setAttribute('aria-expanded', String(allRounds));
   }
 
-  function chosenTarget() {
-    var checked = document.querySelector('input[name="target"]:checked');
-    return checked && checked.value === '21' ? 21 : 11;
+  function chosenFormat() {
+    var checked = document.querySelector('input[name="match-format"]:checked');
+    return FORMATS[checked?.value] || FORMATS[11];
   }
 
   function previewSetup() {
@@ -718,7 +759,7 @@
     var duration = $('tournament-minutes'), min = Tournament.minimumMinutes(rounds.length);
     var minutes = duration.value === '' && !duration.validity.badInput ? null : duration.valueAsNumber;
     duration.min = min;
-    var automatic = Tournament.timing(rounds.length, FORMATS[chosenTarget()].play, null).total / 60;
+    var automatic = Tournament.timing(rounds.length, chosenFormat().play, null).total / 60;
     duration.placeholder = automatic + I18n.t(' (авто)');
     $('setup-hint').textContent = I18n.t('Раундов: ') + rounds.length + I18n.t(' · Минимум: ') + min + I18n.t(' мин · Авто: ') + automatic + I18n.t(' мин');
     return { rounds: rounds, players: players, tables: tables, minutes: minutes };
@@ -733,15 +774,17 @@
       if (!allowSettings()) return;
       var setup = previewSetup();
       if (!setup || !form.reportValidity()) return;
-      var target = chosenTarget();
-      var plan = Tournament.timing(setup.rounds.length, FORMATS[target].play, setup.minutes);
+      var format = chosenFormat(), bestOf = format.bestOf || 1;
+      var plan = Tournament.timing(setup.rounds.length, format.play, setup.minutes);
       var structureChanged = setup.players !== data.players || setup.tables !== data.tables;
+      var seriesChanged = bestOf !== data.bestOf;
       var resetTimer = structureChanged || plan.total !== PLAN.total;
       var removedResults = PAIRS.some(function (pair, j) {
-        return pair[1] >= setup.players && data.scores[j].slice(0, 2).some(Boolean);
+        return pair[1] >= setup.players && hasScore(data.scores[j]);
       });
       var warnings = [];
-      if (removedResults) warnings.push(I18n.t('Счёт матчей удалённых игроков будет удалён.'));
+      if (seriesChanged && data.scores.some(hasScore)) warnings.push(I18n.t('При смене формата серии все результаты будут удалены.'));
+      else if (removedResults) warnings.push(I18n.t('Счёт матчей удалённых игроков будет удалён.'));
       if (resetTimer && started()) warnings.push(I18n.t('Таймер вернётся к началу турнира.'));
       if (warnings.length && !window.confirm(warnings.join(' ') + I18n.t(' Применить настройки?'))) return;
 
@@ -752,14 +795,17 @@
         data.names = Array.from({ length: setup.players }, function (_, i) {
           return i < data.names.length ? data.names[i] : 'П' + (i + 1);
         });
-        data.scores = PAIRS.map(function (pair) { return previousScores.get(pair.join('-')) || ['', '']; });
+        data.scores = PAIRS.map(function (pair) { return previousScores.get(pair.join('-')) || blankScore(bestOf); });
         data.players = setup.players;
         data.tables = setup.tables;
         renderSchedule();
       }
-      data.target = target;
+      if (seriesChanged) data.scores = blankScores(PAIRS.length, bestOf);
+      data.target = format.target;
+      data.bestOf = bestOf;
       data.minutes = setup.minutes;
       data.title = $('tournament-title').value.trim();
+      data.address = $('tournament-address').value.trim();
       PLAN = plan;
       if (resetTimer) { P = phases(); T = freshTimer(); syncLock(); }
       applyFormat();
@@ -784,31 +830,76 @@
 
   function fillSetup() {
     $('tournament-title').value = data.title;
+    $('tournament-address').value = data.address;
     $('player-count').value = data.players;
     $('table-count').value = data.tables;
     $('tournament-minutes').value = data.minutes === null ? '' : data.minutes;
     previewSetup();
   }
-  var editedMatch;
+  var editedMatch, seriesInputs = [];
+
+  function refreshDecidingGame() {
+    var opening = seriesInputs.slice(0, 2).map(function (row) {
+      return row.inputs.map(function (input) { return input.value.trim(); });
+    });
+    var result = Tournament.seriesResult(opening);
+    seriesInputs[2].group.hidden = !(result.wins && result.wins[0] === 1 && result.wins[1] === 1);
+  }
+
   function editScore(j, round, table) {
     editedMatch = j;
     var pair = PAIRS[j], operation = queuedFor(j), score = operation?.review ? operation.score : data.scores[j];
-    $('score-context').textContent = I18n.t('Раунд ') + (round + 1) + I18n.t(' · Стол ') + table + I18n.t(' · До ') + data.target;
-    $('score-name-a').textContent = name(pair[0]);
-    $('score-name-b').textContent = name(pair[1]);
-    $('quick-a').textContent = name(pair[0]) + ' · ' + data.target;
-    $('quick-b').textContent = name(pair[1]) + ' · ' + data.target;
-    $('score-a').value = score[0];
-    $('score-b').value = score[1];
-    $('score-timed').checked = score[2] === true;
-    $('score-clear').hidden = !score.slice(0, 2).some(Boolean);
+    var isSeries = data.bestOf === 3;
+    $('score-context').textContent = I18n.t('Раунд ') + (round + 1) + I18n.t(' · Стол ') + table + ' · ' + formatLabel(data);
+    $('single-score-fields').hidden = isSeries;
+    $('series-fields').hidden = !isSeries;
+    if (isSeries) {
+      seriesInputs.forEach(function (row, game) {
+        row.inputs.forEach(function (input, side) {
+          row.labels[side].textContent = name(pair[side]);
+          input.value = score[game]?.[side] || '';
+        });
+      });
+      refreshDecidingGame();
+    } else {
+      $('score-name-a').textContent = name(pair[0]);
+      $('score-name-b').textContent = name(pair[1]);
+      $('quick-a').textContent = name(pair[0]) + ' · ' + data.target;
+      $('quick-b').textContent = name(pair[1]) + ' · ' + data.target;
+      $('score-a').value = score[0];
+      $('score-b').value = score[1];
+      $('score-timed').checked = score[2] === true;
+    }
+    $('score-clear').hidden = !hasScore(score);
     $('score-error').textContent = operation?.review ? I18n.t('Сверьте результат с сервером и подтвердите свою правку.') : '';
     $('score-dialog').showModal();
-    $('score-a').select();
+    (isSeries ? seriesInputs[0].inputs[0] : $('score-a')).select();
   }
 
   function bindScoreDialog() {
     var dialog = $('score-dialog');
+    seriesInputs = [1, 2, 3].map(function (game) {
+      var group = make('fieldset', '');
+      group.className = 'series-game';
+      group.append(make('legend', I18n.t('Партия ') + game));
+      var fields = make('div', '');
+      fields.className = 'score-fields';
+      var labels = [], inputs = [];
+      for (var side = 0; side < 2; side++) {
+        var label = make('label', ''), player = make('span', ''), input = document.createElement('input');
+        input.inputMode = 'numeric';
+        input.maxLength = 2;
+        input.autocomplete = 'off';
+        label.append(player, input);
+        fields.append(label);
+        labels.push(player);
+        inputs.push(input);
+      }
+      group.append(fields);
+      $('series-fields').append(group);
+      return { group: group, labels: labels, inputs: inputs };
+    });
+    $('series-fields').addEventListener('input', refreshDecidingGame);
     $('score-cancel').addEventListener('click', function () { dialog.close(); });
     // One tap gives the winner the target score; the loser's score is typed next.
     [['quick-a', 'score-a', 'score-b'], ['quick-b', 'score-b', 'score-a']].forEach(function (ids) {
@@ -821,10 +912,23 @@
     });
     $('score-clear').addEventListener('click', function () {
       if (!window.confirm(I18n.t('Удалить результат этого матча?'))) return;
-      submitScore(['', ''], dialog);
+      submitScore(blankScore(data.bestOf), dialog);
     });
     $('score-form').addEventListener('submit', function (event) {
       event.preventDefault();
+      if (data.bestOf === 3) {
+        var games = seriesInputs.filter(function (row) { return !row.group.hidden; }).map(function (row) {
+          return row.inputs.map(function (input) { return input.value.trim(); });
+        });
+        while (games.length && !games[games.length - 1].some(Boolean)) games.pop();
+        var result = Tournament.seriesResult(games);
+        if (!games.length || result.error) {
+          $('score-error').textContent = I18n.t('Внесите полные результаты партий по порядку. В каждой партии нужно набрать минимум 11 очков с перевесом в два.');
+          return;
+        }
+        submitScore(games, dialog);
+        return;
+      }
       var score = [$('score-a').value.trim(), $('score-b').value.trim()];
       var timed = $('score-timed').checked;
       var error = Tournament.checkScore(score, data.target, timed);
@@ -887,6 +991,7 @@
     if (available) setView(view || defaultView());
     else { view = null; delete document.body.dataset.view; }
     $('matchsummary').hidden = !available;
+    $('tournament-venue').hidden = !available || !data.address;
     document.querySelector('header .metrics').hidden = !available;
   }
 
@@ -896,7 +1001,8 @@
     finalizedAt = endDate || null;
     var next = sanitize(snapshot.data);
     var rebuild = next.players !== data.players || next.tables !== data.tables;
-    var settingsChanged = rebuild || data.target !== next.target || data.minutes !== next.minutes || data.title !== next.title;
+    var settingsChanged = rebuild || formatKey(data) !== formatKey(next) || data.minutes !== next.minutes ||
+      data.title !== next.title || data.address !== next.address;
     data = next;
     if (rebuild) {
       ROUNDS = Tournament.schedule(data.players, data.tables);
@@ -928,13 +1034,13 @@
   }
 
   // Anything that differs from a fresh draft is worth offering to import:
-  // setup, names, title, scores, or a started timer.
+  // setup, names, venue, scores, or a started timer.
   function draftHasContent() {
     var draft = localDraft && localDraft.data, fresh = sanitize(null), timer = localDraft && localDraft.timer;
     if (!draft) return false;
-    return draft.players !== fresh.players || draft.tables !== fresh.tables || draft.target !== fresh.target ||
-      draft.minutes !== fresh.minutes || Boolean(draft.title) ||
-      draft.scores.some(function (score) { return score[0] !== '' || score[1] !== ''; }) ||
+    return draft.players !== fresh.players || draft.tables !== fresh.tables || formatKey(draft) !== formatKey(fresh) ||
+      draft.minutes !== fresh.minutes || Boolean(draft.title || draft.address) ||
+      draft.scores.some(hasScore) ||
       draft.names.some(function (playerName, i) { return playerName !== 'П' + (i + 1); }) ||
       Boolean(timer && (timer.running || timer.i > 0 || timer.left < PLAN.warm * 1000));
   }
@@ -968,7 +1074,7 @@
   function initialSnapshot(importDraft) {
     if (importDraft) return structuredClone(localDraft);
     var setup = sanitize(null);
-    var plan = Tournament.timing(Tournament.schedule(setup.players, setup.tables).length, FORMATS[setup.target].play, setup.minutes);
+    var plan = Tournament.timing(Tournament.schedule(setup.players, setup.tables).length, fmt(setup).play, setup.minutes);
     return { data: setup, timer: {
       i: 0, running: false, end: 0, left: plan.warm * 1000, warned: -1,
       plan: [setup.players, setup.tables, plan.total].join('/')
@@ -989,7 +1095,7 @@
   function renderReport(event, source, code, archivedAt) {
     var tournament = sanitize(source), names = tournament.names.map(shownName);
     var rounds = Tournament.schedule(tournament.players, tournament.tables), pairs = rounds.flat();
-    var results = tournament.scores.map(function (score) { return assess(score, tournament.target); });
+    var results = tournament.scores.map(function (score) { return assess(score, tournament); });
     var ranking = rankMatches(tournament.players, pairs, results, function (i) { return names[i]; });
     var matches = Tournament.reportMatches(rounds, results, tournament.scores, names);
     matches.rows.forEach(function (row) { row[6] = I18n.t(row[6]); });
@@ -1000,8 +1106,10 @@
     $('report-title').textContent = tournament.title ? label + ' · ' + tournament.title : label;
     $('report-meta').textContent = (code ? I18n.t('Код: ') + code.replace(/-/g, '').match(/.{1,4}/g).join('-') + ' · ' : '') +
       (mode === 'local' ? I18n.t('Локальный турнир · ') : '') + (archivedAt ? I18n.t('Завершён: ') : I18n.t('Сформирован: ')) + stamp.format(time);
+    $('report-address').textContent = tournament.address ? I18n.t('Адрес: ') + tournament.address : '';
+    $('report-address').hidden = !tournament.address;
     $('report-summary').textContent = I18n.t('Игроков: ') + tournament.players + I18n.t(' · Столов: ') + tournament.tables +
-      I18n.t(' · Игра до ') + tournament.target + ' ' + FORMATS[tournament.target].word + I18n.t(' · Сыграно ') + matches.played + I18n.t(' из ') + pairs.length;
+      ' · ' + formatLabel(tournament) + I18n.t(' · Сыграно ') + matches.played + I18n.t(' из ') + pairs.length;
     $('report-outcome').textContent = matches.played === pairs.length ? resultText(ranking.leaders) : '';
     $('report-outcome').hidden = matches.played !== pairs.length;
     var rows = ranking.rows.map(function (entry) { return entry.cells.slice(0, 8); });
@@ -1029,7 +1137,9 @@
   function exportCsv() {
     if (!exportReport) return;
     var rows = [[exportReport.complete ? I18n.t('Итоговый протокол') : I18n.t('Промежуточный протокол')],
-      [$('report-title').textContent], [$('report-meta').textContent], [$('report-summary').textContent]];
+      [$('report-title').textContent], [$('report-meta').textContent]];
+    if (!$('report-address').hidden) rows.push([$('report-address').textContent]);
+    rows.push([$('report-summary').textContent]);
     [$('report-ranking'), $('report-matches')].forEach(function (body, i) {
       var table = body.closest('table');
       rows.push([], Array.from(table.tHead.rows[0].cells, function (cell) { return cell.textContent; }));
@@ -1143,7 +1253,7 @@
     $('print').addEventListener('click', openReport);
     $('reset').addEventListener('click', function () {
       if (allowSettings() && window.confirm(I18n.t('Удалить все результаты? Имена участников сохранятся.'))) {
-        data.scores = blankScores(PAIRS.length);
+        data.scores = blankScores(PAIRS.length, data.bestOf);
         update(); save();
       }
     });

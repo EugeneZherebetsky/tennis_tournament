@@ -14,7 +14,7 @@
 <script src="tournament.js" defer></script>
 <script src="match-queue.js" defer></script>
 <script src="shared.js" defer></script>
-<script src="app.js" defer></script></head><body><main><header><div class="language"><button id="language-switch" type="button" hidden>EN</button></div><div class="eyebrow">Круговой турнир · каждый с каждым</div><h1 id="tournament-heading">Настольный теннис</h1><div id="matchsummary">10 матчей · 5 раундов · по 4 матча на участника</div><div class="metrics"><div class="metric"><b id="mplayers">5</b><span>Игроки</span></div><div class="metric"><b id="mtables">2</b><span>Столы</span></div><div class="metric"><b id="mtotal">60</b><span>Минуты</span></div></div></header>
+<script src="app.js" defer></script></head><body><main><header><div class="language"><button id="language-switch" type="button" hidden>EN</button></div><div class="eyebrow">Круговой турнир · каждый с каждым</div><h1 id="tournament-heading">Настольный теннис</h1><p id="tournament-venue" hidden><span>Адрес:</span> <span id="venue-address"></span></p><div id="matchsummary">10 матчей · 5 раундов · по 4 матча на участника</div><div class="metrics"><div class="metric"><b id="mplayers">5</b><span>Игроки</span></div><div class="metric"><b id="mtables">2</b><span>Столы</span></div><div class="metric"><b id="mtotal">60</b><span>Минуты</span></div></div></header>
 <p id="language-status" class="notice" role="status"></p>
 <section id="app-update" class="sync-banner" hidden>
   <p>Доступно обновление приложения.</p>
@@ -90,6 +90,10 @@
     <label for="tournament-title">Название турнира
       <input id="tournament-title" maxlength="80" autocomplete="off">
     </label>
+    <label for="tournament-address">Адрес турнира (необязательно)
+      <input id="tournament-address" maxlength="240" autocomplete="off" aria-describedby="venue-hint">
+    </label>
+    <p id="venue-hint" class="notice">Адрес виден игрокам, открывшим турнир по коду.</p>
     <div class="setup-fields">
       <label for="player-count">Игроки
         <input id="player-count" type="number" min="2" max="24" required inputmode="numeric">
@@ -101,7 +105,12 @@
         <input id="tournament-minutes" type="number" max="10080" inputmode="numeric" aria-describedby="duration-info setup-hint">
       </label>
     </div>
-<fieldset class="format" id="format" hidden><legend>Матч до</legend><label><input type="radio" name="target" value="11" checked> 11 очков</label><label><input type="radio" name="target" value="21"> 21 очка</label></fieldset>
+    <fieldset class="format" id="format" hidden>
+      <legend>Формат матча</legend>
+      <label><input type="radio" name="match-format" value="11" checked> Одна партия до 11</label>
+      <label><input type="radio" name="match-format" value="21"> Одна партия до 21</label>
+      <label><input type="radio" name="match-format" value="11x3"> До двух побед · партии до 11 очков</label>
+    </fieldset>
     <p id="duration-info" class="notice">Оставьте время пустым для авторасчёта. В длительность входят разминка, смена игроков и подведение итогов.</p>
     <p id="setup-hint" class="notice"></p>
     <div class="actions">
@@ -163,6 +172,7 @@
     <p class="report-sport">Настольный теннис · Круговой турнир</p>
     <h1 id="report-title" tabindex="-1"></h1>
     <p id="report-meta"></p>
+    <p id="report-address" hidden></p>
     <p id="report-summary"></p>
     <p id="report-outcome" class="report-outcome" hidden></p>
   </div>
@@ -186,14 +196,17 @@
   <form id="score-form">
     <h2 id="score-title">Результат матча</h2>
     <p id="score-context" class="notice"></p>
-    <div class="score-fields">
-      <label for="score-a"><span id="score-name-a"></span><input id="score-a" type="text" inputmode="numeric" maxlength="2" autocomplete="off"></label>
-      <label for="score-b"><span id="score-name-b"></span><input id="score-b" type="text" inputmode="numeric" maxlength="2" autocomplete="off"></label>
+    <div id="single-score-fields">
+      <div class="score-fields">
+        <label for="score-a"><span id="score-name-a"></span><input id="score-a" type="text" inputmode="numeric" maxlength="2" autocomplete="off"></label>
+        <label for="score-b"><span id="score-name-b"></span><input id="score-b" type="text" inputmode="numeric" maxlength="2" autocomplete="off"></label>
+      </div>
+      <div class="quick-win" id="quick-win"><span>Победитель:</span>
+        <button type="button" id="quick-a"></button><button type="button" id="quick-b"></button>
+      </div>
+      <label class="time-finish"><input id="score-timed" type="checkbox"> Игра закончилась по лимиту времени</label>
     </div>
-    <div class="quick-win" id="quick-win"><span>Победитель:</span>
-      <button type="button" id="quick-a"></button><button type="button" id="quick-b"></button>
-    </div>
-    <label class="time-finish"><input id="score-timed" type="checkbox"> Игра закончилась по лимиту времени</label>
+    <div id="series-fields" hidden></div>
     <p class="notice invalid" id="score-error" role="alert"></p>
     <div class="actions">
       <button type="submit" class="primary">Записать результат</button>

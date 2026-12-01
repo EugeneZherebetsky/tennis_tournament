@@ -46,6 +46,29 @@ const snapshot = {
   timer: { i: 0, running: false, end: 0, left: 300000, warned: -1, plan: '2/1/1200' }
 };
 
+test('an address and best-of-three scores round-trip through player view, match edits, and archives', async () => {
+  const { call } = setup();
+  const series = structuredClone(snapshot);
+  Object.assign(series.data, { address: '  12 Club Lane, Budapest  ', bestOf: 3, scores: [[]] });
+  const created = await call('POST', '', { id, snapshot: series }, secret);
+  assert.equal(created.status, 201);
+  const { code } = await created.json();
+  const read = await (await call('GET', '/' + code)).json();
+  assert.equal(read.snapshot.data.address, '12 Club Lane, Budapest');
+  assert.equal(read.snapshot.data.bestOf, 3);
+  assert.equal((await call('PUT', '/' + id, snapshot, secret, '"1"')).status, 412);
+  const match = { id: crypto.randomUUID(), match: 0, layout: 1, version: 0 };
+  assert.equal((await call('PATCH', '/' + id, { ...match, score: [['11', '6'], ['11', '7'], ['11', '5']] }, secret)).status, 400);
+  assert.equal((await call('PATCH', '/' + id, { ...match, score: [['11', '9'], ['0', '11']] }, secret)).status, 200);
+  assert.equal((await call('POST', '/' + id + '/finalize', undefined, secret, '"2"')).status, 409);
+  const score = [['11', '9'], ['0', '11'], ['12', '10']];
+  assert.equal((await call('PATCH', '/' + id, { ...match, id: crypto.randomUUID(), version: 1, score }, secret)).status, 200);
+  assert.equal((await call('POST', '/' + id + '/finalize', undefined, secret, '"3"')).status, 200);
+  const archive = await (await call('GET', '/' + code + '/archives?revision=4')).json();
+  assert.equal(archive.snapshot.data.address, '12 Club Lane, Budapest');
+  assert.deepEqual(archive.snapshot.data.scores, [score]);
+});
+
 test('a viewer can read an official result, while editing and stopping require the scorekeeper key', async () => {
   const { call } = setup();
   const created = await call('POST', '', { id, snapshot }, secret);

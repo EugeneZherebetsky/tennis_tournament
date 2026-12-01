@@ -218,6 +218,20 @@ var I18n = (function () {
 Настройки, участники и публикация|Settings, players, and sharing
 Настройки турнира|Tournament settings
 Название турнира|Tournament title
+Адрес турнира (необязательно)|Tournament address (optional)
+Адрес виден игрокам, открывшим турнир по коду.|Players who open the tournament by code can see this address.
+Адрес:|Address:
+Формат матча|Match format
+Одна партия до 11|Single game to 11
+Одна партия до 21|Single game to 21
+До двух побед · партии до 11 очков|Best of three · games to 11
+Матч выигрывает тот, кто первым выиграет две партии до 11 очков. Третья партия нужна только при счёте 1:1|The first player to win two games to 11 wins the match. Play a third game only at 1:1
+Матч продолжается|Match in progress
+На матч отведено|Time scheduled:
+мин. Если таймер закончился, доиграйте матч до двух побед в партиях.|min. If the timer ends, finish the match by playing to two game wins.
+При смене формата серии все результаты будут удалены.|Changing the series format clears all recorded results.
+Партия|Game
+Внесите полные результаты партий по порядку. В каждой партии нужно набрать минимум 11 очков с перевесом в два.|Enter complete game scores in order. Each game is played to 11 with a two-point lead.
 Длительность турнира, мин|Tournament duration, min
 Оставьте время пустым для авторасчёта. В длительность входят разминка, смена игроков и подведение итогов.|Leave blank for automatic timing. The duration includes warm-up, changeovers, and results.
 Применить настройки|Apply settings

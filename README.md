@@ -6,12 +6,16 @@ Official tournaments are stored in Cloudflare D1. A local draft remains availabl
 for offline use or for importing results from the older app.
 
 - **Tournament setup**: 2–24 players and 1–12 tables. The schedule assigns each
-  pair one match and keeps rounds within the table limit.
+  pair one match and keeps rounds within the table limit. An optional venue
+  address appears on the player page and in the results report and CSV.
+- **Match formats**: one game to 11, one game to 21, or best of three games to
+  11. In the series format, enter each game's score as it finishes. A match
+  counts in the standings once either player wins two games.
 - **Duration**: enter a total in minutes or leave it blank for automatic timing.
-  The automatic match limit is 8 minutes for 11-point games and 12 minutes for
-  21-point games. Both modes include a 5-minute warm-up, 2 minutes after play in
-  each round, and 5 minutes for results. Custom totals allow at least one minute
-  of play per round.
+  The automatic match period is 8 minutes for a single game to 11, 12 minutes
+  for a single game to 21, or 24 minutes for a best-of-three match. Each setup
+  includes a 5-minute warm-up, 2 minutes after play in each round, and 5 minutes
+  for results. Custom totals allow at least one minute of play per round.
 - **Round timer**: sticky panel, warm-up → rounds (play + changeover) → results;
   beep and vibration 1 min before the end and at each phase change; keeps the
   screen on (Wake Lock); survives page reloads.
@@ -36,8 +40,8 @@ for offline use or for importing results from the older app.
   marked for review. The server remains authoritative for standings.
 - **Layout**: three tabs at the bottom of the screen: Game (timer, my matches,
   schedule), Standings (table, reports, rules) and Settings (organizer only:
-  setup, players, sharing). Tap a match card to enter its score; the dialog has
-  one-tap winner buttons. Dark mode follows the device setting.
+  setup, players, sharing). Tap a match card to enter its score. Single-game
+  matches have one-tap winner buttons. Dark mode follows the device setting.
 - **Event access**: organize named tournaments, show a player QR code, and
   rotate the organizer key. Recent tournaments and the language preference
   are remembered in the current browser. The EN/RU switch preserves the

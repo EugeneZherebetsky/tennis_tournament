@@ -98,6 +98,23 @@ var Tournament = (function () {
     return null;
   }
 
+  function seriesResult(games) {
+    var wins = [0, 0], points = [0, 0], winner = null;
+    if (!Array.isArray(games) || games.length > 3) return { error: 'extra' };
+    for (var game of games) {
+      if (winner !== null) return { error: 'extra' };
+      if (!Array.isArray(game) || game.length !== 2 ||
+          !game.every(function (score) { return typeof score === 'string'; })) return { error: 'number' };
+      var error = checkScore(game, 11, false);
+      if (error) return { error: error };
+      var a = Number(game[0]), b = Number(game[1]), side = a > b ? 0 : 1;
+      points[0] += a;
+      points[1] += b;
+      if (++wins[side] === 2) winner = side;
+    }
+    return { wins: wins, points: points, winner: winner };
+  }
+
   function reportMatches(rounds, results, scores, names) {
     var index = 0, played = 0, rows = [];
     rounds.forEach(function (pairs, round) {
@@ -107,7 +124,8 @@ var Tournament = (function () {
         var note = !result.ok ? (result.empty ? 'Ожидает результата' : result.msg)
           : score[2] === true ? 'По лимиту времени' : result.note || '';
         rows.push([round + 1, table + 1, names[pair[0]], names[pair[1]],
-          result.ok ? result.a + ':' + result.b : '—', result.ok ? names[pair[result.w]] : '—', note]);
+          result.scoreText || (result.ok ? result.a + ':' + result.b : '—'),
+          result.ok ? names[pair[result.w]] : '—', note]);
       });
     });
     return { played: played, rows: rows };
@@ -115,6 +133,8 @@ var Tournament = (function () {
 
   return {
     schedule: schedule, timing: timing, minimumMinutes: minimumMinutes, matchesFor: matchesFor,
-    checkScore: checkScore, reportMatches: reportMatches
+    checkScore: checkScore, seriesResult: seriesResult, reportMatches: reportMatches
   };
 })();
+
+if (typeof module !== 'undefined') module.exports = Tournament;

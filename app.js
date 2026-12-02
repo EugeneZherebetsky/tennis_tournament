@@ -12,6 +12,7 @@
   var access = new URLSearchParams(location.search);
   var boardId = access.get('board'), joinCode = access.get('code');
   var readOnly = boardId !== null || joinCode !== null, sharing, mode = readOnly ? 'viewer' : 'choose';
+  var tournamentVisible = false;
   var viewCode, reportReturn, reportScroll, finalizedAt = null;
   var queueEntries = [], queueLayout, roundTimes = [], offsets = [], allRounds = false, archiveSource;
 
@@ -221,10 +222,14 @@
     return leaders.length === 1 ? I18n.t('Победитель: ') + leaders[0] : I18n.t('Первое место делят: ') + leaders.join(', ');
   }
 
-  function update() {
+  function updateTournamentHeader() {
     $('tournament-heading').textContent = data.title || I18n.t('Настольный теннис');
     $('venue-address').textContent = data.address;
-    $('tournament-venue').hidden = !data.address || $('matchsummary').hidden;
+    $('tournament-venue').hidden = !tournamentVisible || !data.address;
+  }
+
+  function update() {
+    updateTournamentHeader();
     var results = data.scores.map(function (score) { return assess(score); });
     var ranking = rankMatches(data.players, PAIRS, results, name);
     var complete = ranking.played === PAIRS.length;
@@ -984,6 +989,8 @@
   function defaultView() { return !readOnly && !started() ? 'setup' : 'play'; }
 
   function showTournament(available) {
+    tournamentVisible = available;
+    updateTournamentHeader();
     ['match-toolbar', 'my-matches', 'schedule', 'standings', 'rules-panel'].forEach(function (id) {
       $(id).hidden = !available;
     });
@@ -991,7 +998,6 @@
     if (available) setView(view || defaultView());
     else { view = null; delete document.body.dataset.view; }
     $('matchsummary').hidden = !available;
-    $('tournament-venue').hidden = !available || !data.address;
     document.querySelector('header .metrics').hidden = !available;
   }
 

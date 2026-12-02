@@ -209,8 +209,15 @@ header .language button {
 .sync-banner li,#recent-list li,#archives-list li { margin-block: 5px; }
 .sync-banner button,#toggle-rounds,#archives-list button { min-height: 44px; }
 #tournament-title, #tournament-address { display: block; margin: 5px 0 10px; }
-#tournament-venue, #report-address { overflow-wrap: anywhere; }
-#tournament-venue { margin: 0 0 8px; }
+.tournament-identity { margin-bottom: 12px; overflow-wrap: anywhere; }
+#tournament-heading { margin-bottom: 0; }
+#tournament-venue {
+  margin: 5px 0 0;
+  color: #e4f6f5;
+  font-weight: 600;
+  line-height: 1.35;
+}
+#report-address { overflow-wrap: anywhere; }
 #toggle-rounds { margin: 0 0 10px; }
 .join-qr { display: block; width: min(100%, 220px); height: auto; margin: 8px 0; border: 1px solid var(--line); }
 .report-link { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -248,7 +255,7 @@ body.report-open .tabbar { display: none; }
 /* Header and timer shrink once the tournament is running */
 body.started header .metrics, body.started #matchsummary { display: none; }
 body.started header { padding-block: 14px; }
-body.started header h1 { margin-bottom: 0; }
+body.started .tournament-identity { margin-bottom: 0; }
 .match-toolbar.compact .tinfo span { display: none; }
 .match-toolbar.compact .timerbar { padding-block: 5px; }
 .match-toolbar.compact .tclock { font-size: clamp(22px, 5vw, 32px); }

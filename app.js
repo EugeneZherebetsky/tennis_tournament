@@ -13,6 +13,7 @@
   var boardId = access.get('board'), joinCode = access.get('code');
   var readOnly = boardId !== null || joinCode !== null, sharing, mode = readOnly ? 'viewer' : 'choose';
   var tournamentVisible = false;
+  var headerVenue;
   var viewCode, reportReturn, reportScroll, finalizedAt = null;
   var queueEntries = [], queueLayout, roundTimes = [], offsets = [], allRounds = false, archiveSource;
 
@@ -48,7 +49,7 @@
     var d = {
       players: players, tables: tables, target: target, bestOf: bestOf,
       title: typeof raw.title === 'string' ? raw.title.slice(0, 80) : '',
-      address: typeof raw.address === 'string' ? raw.address.trim().slice(0, 240) : '',
+      address: typeof raw.address === 'string' ? raw.address.trim().slice(0, VenueMap.maxLength) : '',
       minutes: inRange(raw.minutes, min, MAX_MINUTES) ? raw.minutes : null,
       names: Array.from({ length: players }, function (_, i) { return 'П' + (i + 1); }),
       scores: blankScores(players * (players - 1) / 2, bestOf)
@@ -224,8 +225,39 @@
 
   function updateTournamentHeader() {
     $('tournament-heading').textContent = data.title || I18n.t('Настольный теннис');
-    $('venue-address').textContent = data.address;
-    $('tournament-venue').hidden = !tournamentVisible || !data.address;
+    var address = tournamentVisible ? data.address : '';
+    if (headerVenue === address) return;
+    headerVenue = address;
+    var link = VenueMap.parse(address), action = $('venue-link'), frame = $('venue-preview');
+    $('venue-address').textContent = link ? '' : address;
+    $('tournament-venue').hidden = !address;
+    action.hidden = !link;
+    if (link) action.href = link.href;
+    else action.removeAttribute('href');
+    frame.hidden = true;
+    if (frame.hasAttribute('src')) frame.removeAttribute('src');
+    if (!link) return;
+    var query = VenueMap.mapQuery(link);
+    if (query) {
+      showVenuePreview(query);
+    } else {
+      var short = VenueMap.shortLink(link);
+      if (short) {
+        fetch('api/venue-map?url=' + encodeURIComponent(short))
+          .then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (result) {
+            if (headerVenue === address && result) showVenuePreview(result.query);
+          }).catch(function () {});
+      }
+    }
+  }
+
+  function showVenuePreview(query) {
+    var preview = VenueMap.embed(query);
+    if (!preview) return;
+    var frame = $('venue-preview');
+    frame.src = preview;
+    frame.hidden = false;
   }
 
   function update() {
@@ -1112,8 +1144,18 @@
     $('report-title').textContent = tournament.title ? label + ' · ' + tournament.title : label;
     $('report-meta').textContent = (code ? I18n.t('Код: ') + code.replace(/-/g, '').match(/.{1,4}/g).join('-') + ' · ' : '') +
       (mode === 'local' ? I18n.t('Локальный турнир · ') : '') + (archivedAt ? I18n.t('Завершён: ') : I18n.t('Сформирован: ')) + stamp.format(time);
-    $('report-address').textContent = tournament.address ? I18n.t('Адрес: ') + tournament.address : '';
-    $('report-address').hidden = !tournament.address;
+    var venue = $('report-address'), venueLink = VenueMap.parse(tournament.address);
+    venue.textContent = tournament.address ? I18n.t('Адрес: ') : '';
+    if (venueLink) {
+      var directions = make('a', tournament.address);
+      directions.href = venueLink.href;
+      directions.target = '_blank';
+      directions.rel = 'noopener noreferrer';
+      venue.append(directions);
+    } else if (tournament.address) {
+      venue.append(tournament.address);
+    }
+    venue.hidden = !tournament.address;
     $('report-summary').textContent = I18n.t('Игроков: ') + tournament.players + I18n.t(' · Столов: ') + tournament.tables +
       ' · ' + formatLabel(tournament) + I18n.t(' · Сыграно ') + matches.played + I18n.t(' из ') + pairs.length;
     $('report-outcome').textContent = matches.played === pairs.length ? resultText(ranking.leaders) : '';

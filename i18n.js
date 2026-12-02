@@ -221,6 +221,9 @@ var I18n = (function () {
 Адрес турнира (необязательно)|Tournament address (optional)
 Адрес виден игрокам, открывшим турнир по коду.|Players who open the tournament by code can see this address.
 Адрес:|Address:
+Добавьте ссылку Google Maps или адрес. Игроки увидят место под названием турнира.|Paste a Google Maps link or enter an address. Players will see the venue beneath the tournament name.
+Открыть в Google Maps|Open in Google Maps
+Карта места проведения|Venue map
 Формат матча|Match format
 Одна партия до 11|Single game to 11
 Одна партия до 21|Single game to 21

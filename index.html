@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src https://www.google.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Мини-турнир по настольному теннису</title>
 <meta name="description" content="Круговой мини-турнир по настольному теннису с выбором числа игроков, столов и времени. Расписание, таймер раундов и автоматическая турнирная таблица.">
 <meta name="theme-color" content="#123d43">
@@ -12,9 +12,10 @@
 <link rel="stylesheet" href="styles.css">
 <script src="i18n.js" defer></script>
 <script src="tournament.js" defer></script>
+<script src="venue-map.js" defer></script>
 <script src="match-queue.js" defer></script>
 <script src="shared.js" defer></script>
-<script src="app.js" defer></script></head><body><main><header><div class="language"><button id="language-switch" type="button" hidden>EN</button></div><div class="eyebrow">Круговой турнир · каждый с каждым</div><div class="tournament-identity"><h1 id="tournament-heading">Настольный теннис</h1><p id="tournament-venue" hidden><span class="screen-reader">Адрес:</span> <span id="venue-address"></span></p></div><div id="matchsummary">10 матчей · 5 раундов · по 4 матча на участника</div><div class="metrics"><div class="metric"><b id="mplayers">5</b><span>Игроки</span></div><div class="metric"><b id="mtables">2</b><span>Столы</span></div><div class="metric"><b id="mtotal">60</b><span>Минуты</span></div></div></header>
+<script src="app.js" defer></script></head><body><main><header><div class="language"><button id="language-switch" type="button" hidden>EN</button></div><div class="eyebrow">Круговой турнир · каждый с каждым</div><div class="tournament-identity"><h1 id="tournament-heading">Настольный теннис</h1><div id="tournament-venue" hidden><span class="screen-reader">Адрес:</span><span id="venue-address"></span><a id="venue-link" target="_blank" rel="noopener noreferrer" hidden><span>Открыть в Google Maps</span><span aria-hidden="true">↗</span></a><iframe id="venue-preview" title="Карта места проведения" loading="lazy" referrerpolicy="no-referrer" allowfullscreen hidden></iframe></div></div><div id="matchsummary">10 матчей · 5 раундов · по 4 матча на участника</div><div class="metrics"><div class="metric"><b id="mplayers">5</b><span>Игроки</span></div><div class="metric"><b id="mtables">2</b><span>Столы</span></div><div class="metric"><b id="mtotal">60</b><span>Минуты</span></div></div></header>
 <p id="language-status" class="notice" role="status"></p>
 <section id="app-update" class="sync-banner" hidden>
   <p>Доступно обновление приложения.</p>
@@ -91,9 +92,9 @@
       <input id="tournament-title" maxlength="80" autocomplete="off">
     </label>
     <label for="tournament-address">Адрес турнира (необязательно)
-      <input id="tournament-address" maxlength="240" autocomplete="off" aria-describedby="venue-hint">
+      <input id="tournament-address" maxlength="2048" autocomplete="off" aria-describedby="venue-hint">
     </label>
-    <p id="venue-hint" class="notice">Адрес виден игрокам, открывшим турнир по коду.</p>
+    <p id="venue-hint" class="notice">Добавьте ссылку Google Maps или адрес. Игроки увидят место под названием турнира.</p>
     <div class="setup-fields">
       <label for="player-count">Игроки
         <input id="player-count" type="number" min="2" max="24" required inputmode="numeric">

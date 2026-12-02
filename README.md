@@ -7,7 +7,9 @@ for offline use or for importing results from the older app.
 
 - **Tournament setup**: 2–24 players and 1–12 tables. The schedule assigns each
   pair one match and keeps rounds within the table limit. An optional venue
-  address appears on the player page and in the results report and CSV.
+  address appears on the player page and in the results report and CSV. Google
+  Maps venue links open in Google Maps and show a small preview when the link
+  identifies a map location.
 - **Match formats**: one game to 11, one game to 21, or best of three games to
   11. In the series format, enter each game's score as it finishes. A match
   counts in the standings once either player wins two games.

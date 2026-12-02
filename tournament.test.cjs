@@ -2,8 +2,23 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const test = require('node:test');
 const vm = require('node:vm');
+const venue = require('./venue-map.js');
 
 const model = vm.runInNewContext(fs.readFileSync(require.resolve('./tournament.js'), 'utf8') + '\nTournament');
+
+test('venue links recognize Google share URLs and prefer the place pin over the camera center', () => {
+  const place = venue.parse('https://www.google.com/maps/place/Sports+Hall/@47.4,19.1,17z/data=!3d47.49!4d19.15');
+  assert.equal(venue.mapQuery(place), '47.49,19.15');
+  const search = venue.parse('https://www.google.com/maps/search/?api=1&query=Budapest%20Sports%20Arena');
+  assert.equal(new URL(venue.embed(venue.mapQuery(search))).searchParams.get('q'), 'Budapest Sports Arena');
+  const shared = venue.parse('https://maps.app.goo.gl/ABcd1234?g_st=app');
+  assert.equal(venue.shortLink(shared), 'https://maps.app.goo.gl/ABcd1234');
+  assert.equal(venue.mapQuery(shared), '');
+  assert.equal(venue.parse('https://www.google.com.example.org/maps/place/Club'), null);
+  assert.equal(venue.parse('https://example.org@www.google.com/maps/place/Club'), null);
+  assert.equal(venue.parse('https://www.google.com/url?q=https://example.org/'), null);
+  assert.equal(venue.parse('javascript:alert(1)'), null);
+});
 
 test('best-of-three counts games won even when the match winner has fewer total points', () => {
   const score = [['11', '9'], ['0', '11'], ['12', '10']];

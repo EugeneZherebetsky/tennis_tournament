@@ -217,7 +217,31 @@ header .language button {
   font-weight: 600;
   line-height: 1.35;
 }
+#venue-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #639398;
+  border-radius: 9px;
+  background: #20545a;
+  color: #fff;
+  text-decoration: none;
+}
+#venue-link:hover { background: #2a666c; }
+#venue-link:focus-visible { outline: 2px solid #e4f6f5; outline-offset: 3px; }
+#venue-preview {
+  display: block;
+  width: min(100%, 360px);
+  height: 200px;
+  margin-top: 8px;
+  border: 1px solid #639398;
+  border-radius: 10px;
+  background: #e4f6f5;
+}
 #report-address { overflow-wrap: anywhere; }
+@media print { #venue-preview { display: none !important; } }
 #toggle-rounds { margin: 0 0 10px; }
 .join-qr { display: block; width: min(100%, 220px); height: auto; margin: 8px 0; border: 1px solid var(--line); }
 .report-link { display: flex; gap: 6px; flex-wrap: wrap; }
